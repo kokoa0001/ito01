@@ -1,0 +1,995 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
+  <title>ito 配布＆順番決め（言葉入力対応）</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      font-family: system-ui, -apple-system, sans-serif;
+      max-width: 680px;
+      margin: 24px auto;
+      padding: 0 14px;
+      text-align: center;
+      color: #202124;
+      background: #f4f6f9;
+      overflow-x: hidden;
+      transition: background 0.4s ease, color 0.3s ease;
+    }
+    h1 {
+      font-size: 22px;
+      margin: 0 0 12px;
+      position: relative;
+      z-index: 5;
+    }
+    .card-panel {
+      border: 1px solid #dadce0;
+      border-radius: 16px;
+      padding: 22px 18px;
+      background: #fff;
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.04);
+      position: relative;
+      z-index: 5;
+      transition: box-shadow 0.35s ease, border-color 0.35s ease, background 0.35s ease;
+    }
+    .number {
+      font-size: 72px;
+      font-weight: 800;
+      margin: 14px 0 8px;
+      letter-spacing: 2px;
+      color: #1a73e8;
+    }
+    .word-input-wrap {
+      margin: 12px auto 16px;
+      max-width: 340px;
+    }
+    .word-input {
+      width: 100%;
+      padding: 12px 14px;
+      font-size: 16px;
+      border-radius: 10px;
+      border: 1px solid #dadce0;
+      text-align: center;
+      outline: none;
+    }
+    .word-input:focus {
+      border-color: #1a73e8;
+      box-shadow: 0 0 0 3px rgba(26, 115, 232, 0.16);
+    }
+    button {
+      font-size: 16px;
+      padding: 13px 22px;
+      border-radius: 12px;
+      border: none;
+      cursor: pointer;
+      background: #1a73e8;
+      color: #fff;
+      font-weight: 700;
+      touch-action: manipulation;
+    }
+    button:hover:not(:disabled) {
+      opacity: 0.93;
+    }
+    button.secondary {
+      background: #5f6368;
+    }
+    button.success {
+      background: #188038;
+    }
+    button.small {
+      font-size: 12px;
+      padding: 4px 8px;
+      border-radius: 6px;
+    }
+    button:disabled {
+      opacity: 0.35;
+      cursor: not-allowed;
+    }
+    select {
+      font-size: 16px;
+      padding: 8px 14px;
+      border-radius: 10px;
+      border: 1px solid #dadce0;
+      background: #fff;
+    }
+    .hint {
+      color: #5f6368;
+      font-size: 14px;
+      margin: 8px 0 0;
+    }
+
+    /* 受け渡し画面 */
+    .pass-box {
+      border: 2px dashed #9aa0a6;
+      border-radius: 16px;
+      padding: 36px 16px;
+      margin: 14px 0 18px;
+      background: #f8f9fa;
+      cursor: pointer;
+      user-select: none;
+      touch-action: manipulation;
+    }
+    .pass-box:active {
+      background: #e8f0fe;
+      border-color: #1a73e8;
+    }
+    .pass-title {
+      font-size: 22px;
+      font-weight: 800;
+      margin-bottom: 8px;
+    }
+
+    /* 長方形カード */
+    .board-wrap {
+      overflow-x: auto;
+      padding: 16px 6px 20px;
+      -webkit-overflow-scrolling: touch;
+    }
+    .card-row {
+      display: flex;
+      flex-direction: row;
+      gap: 10px;
+      min-width: max-content;
+      justify-content: flex-start;
+      align-items: stretch;
+    }
+    .ito-card {
+      width: 118px;
+      min-height: 184px;
+      border: 2px solid #dadce0;
+      border-radius: 14px;
+      padding: 12px 8px;
+      background: #fff;
+      color: #202124;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      user-select: none;
+      touch-action: none;
+      position: relative;
+      transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease, background 0.2s ease;
+    }
+    .ito-card.dragging {
+      opacity: 0.55;
+      transform: scale(1.04);
+      box-shadow: 0 10px 24px rgba(26, 115, 232, 0.25);
+      border-color: #1a73e8;
+      z-index: 20;
+    }
+    .ito-card.drag-over {
+      border-color: #188038;
+      background: #e6f4ea;
+    }
+    .ito-card.charging {
+      border-color: #1a73e8;
+      background: #eef4ff;
+      z-index: 15;
+      animation: chargeTremble 1.5s linear forwards;
+    }
+    .ito-card.revealing {
+      transform: scale(1.08) rotateY(180deg);
+      border-color: #1a73e8;
+      box-shadow: 0 10px 26px rgba(26, 115, 232, 0.28);
+    }
+    .ito-card.revealed {
+      border-color: #1a73e8;
+      background: #f4f8ff;
+    }
+    .ito-card.violation {
+      border-color: #d93025;
+      background: #fce8e6;
+      animation: cardShake 0.45s ease;
+    }
+    .rank-badge {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 26px;
+      height: 26px;
+      border-radius: 50%;
+      background: #1a73e8;
+      color: #fff;
+      font-size: 13px;
+      font-weight: 700;
+    }
+    .player-name {
+      font-size: 19px;
+      font-weight: 800;
+      margin-top: 6px;
+    }
+    .card-word {
+      font-size: 13px;
+      font-weight: 700;
+      color: #1a73e8;
+      background: #eef4ff;
+      border-radius: 8px;
+      padding: 4px 6px;
+      margin: 6px 0;
+      word-break: break-word;
+      line-height: 1.3;
+    }
+    .card-word.empty {
+      color: #5f6368;
+      background: #f1f3f4;
+      font-weight: 500;
+    }
+    .card-number {
+      font-size: 36px;
+      font-weight: 900;
+      color: #202124;
+      margin: 4px 0;
+    }
+    .card-sub {
+      font-size: 11px;
+      color: #5f6368;
+      min-height: 16px;
+    }
+    .charge-tag {
+      color: #1a73e8;
+      font-weight: 800;
+    }
+    .violation-tag {
+      color: #d93025;
+      font-weight: 800;
+    }
+    .card-arrows {
+      display: flex;
+      gap: 4px;
+      margin-top: 6px;
+    }
+    .btn-row {
+      display: flex;
+      gap: 10px;
+      justify-content: center;
+      flex-wrap: wrap;
+      margin-top: 14px;
+    }
+
+    /* 背景全体ジャックポット演出（文言のみCLEARへ変更） */
+    .jackpot-bg {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 1;
+      opacity: 0;
+      transition: opacity 0.45s ease;
+      overflow: hidden;
+      background: radial-gradient(circle at 50% 45%, #3b1d00 0%, #140826 55%, #07030d 100%);
+    }
+    .jackpot-bg::before {
+      content: "";
+      position: absolute;
+      inset: -60%;
+      background: repeating-conic-gradient(
+        from 0deg,
+        rgba(255, 215, 0, 0.34) 0deg 12deg,
+        rgba(255, 59, 130, 0.24) 12deg 24deg,
+        rgba(0, 229, 255, 0.22) 24deg 36deg,
+        transparent 36deg 48deg
+      );
+      animation: raysSpin 7s linear infinite;
+      filter: blur(2px);
+    }
+    .jackpot-bg::after {
+      content: "CLEAR";
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%) rotate(-12deg);
+      font-size: clamp(64px, 18vw, 156px);
+      font-weight: 900;
+      letter-spacing: 0.14em;
+      white-space: nowrap;
+      color: rgba(255, 235, 130, 0.18);
+      text-shadow: 0 0 36px rgba(255, 200, 0, 0.55);
+      animation: jackpotPulse 0.9s ease-in-out infinite alternate;
+    }
+    body.jackpot-mode {
+      color: #fff8dc;
+    }
+    body.jackpot-mode .jackpot-bg {
+      opacity: 1;
+    }
+    body.jackpot-mode .card-panel {
+      background: rgba(22, 12, 36, 0.92);
+      color: #fff;
+      border: 3px solid #ffd54f;
+      box-shadow:
+        0 0 0 4px rgba(255, 64, 129, 0.45),
+        0 0 45px rgba(255, 213, 79, 0.75),
+        0 0 90px rgba(0, 229, 255, 0.35);
+      animation: panelJackpotGlow 1.1s ease-in-out infinite alternate;
+    }
+    body.jackpot-mode .hint {
+      color: #ffe082;
+    }
+    body.jackpot-mode .ito-card.revealed {
+      border-color: #ffd54f;
+      background: linear-gradient(160deg, #fffdf2 0%, #fff0b3 100%);
+      box-shadow: 0 0 20px rgba(255, 213, 79, 0.65);
+    }
+
+    /* ド派手な判定バナー */
+    .verdict-banner {
+      display: none;
+      margin: 12px 0 6px;
+      padding: 20px 14px;
+      border-radius: 16px;
+      font-weight: 900;
+      letter-spacing: 0.04em;
+      position: relative;
+      overflow: hidden;
+    }
+    .verdict-banner.show {
+      display: block;
+      animation: bannerPop 0.55s cubic-bezier(0.2, 1.4, 0.3, 1) forwards;
+    }
+    .verdict-banner.ok {
+      color: #1b0d00;
+      border: 3px solid #fff59d;
+      background: linear-gradient(135deg, #ffe082, #ffb300, #ff4081, #00e5ff, #ffe082);
+      background-size: 300% 300%;
+      box-shadow: 0 0 36px rgba(255, 213, 79, 0.9), 0 14px 36px rgba(255, 64, 129, 0.55);
+      animation: bannerPop 0.55s cubic-bezier(0.2, 1.4, 0.3, 1) forwards, gradShift 1.6s ease infinite;
+    }
+    .verdict-banner.ng {
+      color: #fff;
+      background: linear-gradient(135deg, #b31412, #d93025, #5c0000);
+      box-shadow: 0 12px 30px rgba(217, 48, 37, 0.4);
+    }
+    .verdict-main {
+      font-size: 30px;
+      line-height: 1.2;
+    }
+    .verdict-sub {
+      font-size: 14px;
+      opacity: 0.96;
+      margin-top: 4px;
+    }
+
+    /* 失敗時の画面シェイク＆フラッシュ */
+    .screen-shake {
+      animation: screenShake 0.6s ease;
+    }
+    .flash-overlay {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 50;
+      opacity: 0;
+    }
+    .flash-overlay.fail-flash {
+      background: radial-gradient(circle, rgba(217, 48, 37, 0.15) 20%, rgba(180, 0, 0, 0.65) 100%);
+      animation: failFlash 0.85s ease-out forwards;
+    }
+
+    /* 紙吹雪キャンバス */
+    #confettiCanvas {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      pointer-events: none;
+      z-index: 60;
+    }
+
+    @keyframes raysSpin {
+      from { transform: rotate(0deg); }
+      to { transform: rotate(360deg); }
+    }
+    @keyframes jackpotPulse {
+      from { transform: translate(-50%, -50%) rotate(-12deg) scale(0.95); opacity: 0.12; }
+      to { transform: translate(-50%, -50%) rotate(-12deg) scale(1.08); opacity: 0.28; }
+    }
+    @keyframes panelJackpotGlow {
+      from {
+        box-shadow:
+          0 0 0 3px rgba(255, 213, 79, 0.8),
+          0 0 30px rgba(255, 193, 7, 0.7),
+          0 0 60px rgba(255, 64, 129, 0.35);
+      }
+      to {
+        box-shadow:
+          0 0 0 5px rgba(0, 229, 255, 0.75),
+          0 0 55px rgba(255, 235, 59, 0.95),
+          0 0 100px rgba(255, 64, 129, 0.65);
+      }
+    }
+    @keyframes chargeTremble {
+      0%   { transform: translate(0, 0) scale(1.02); box-shadow: 0 0 0 0 rgba(26, 115, 232, 0.35); }
+      15%  { transform: translate(-2px, 1px) rotate(-0.8deg) scale(1.03); }
+      30%  { transform: translate(2px, -1px) rotate(0.8deg) scale(1.04); }
+      45%  { transform: translate(-3px, -1px) rotate(-1.2deg) scale(1.04); }
+      60%  { transform: translate(3px, 2px) rotate(1.2deg) scale(1.05); }
+      75%  { transform: translate(-4px, 1px) rotate(-1.8deg) scale(1.06); box-shadow: 0 0 22px rgba(26, 115, 232, 0.55); }
+      90%  { transform: translate(4px, -2px) rotate(1.8deg) scale(1.07); box-shadow: 0 0 28px rgba(244, 180, 0, 0.65); }
+      100% { transform: translate(0, 0) rotate(0deg) scale(1.07); box-shadow: 0 0 28px rgba(26, 115, 232, 0.6); }
+    }
+    @keyframes bannerPop {
+      0% { transform: scale(0.35) rotate(-4deg); opacity: 0; }
+      70% { transform: scale(1.07) rotate(1deg); opacity: 1; }
+      100% { transform: scale(1) rotate(0deg); opacity: 1; }
+    }
+    @keyframes gradShift {
+      0% { background-position: 0% 50%; }
+      50% { background-position: 100% 50%; }
+      100% { background-position: 0% 50%; }
+    }
+    @keyframes screenShake {
+      0%, 100% { transform: translate(0, 0); }
+      15% { transform: translate(-10px, 6px); }
+      30% { transform: translate(10px, -6px); }
+      45% { transform: translate(-8px, -5px); }
+      60% { transform: translate(8px, 5px); }
+      75% { transform: translate(-4px, 2px); }
+    }
+    @keyframes cardShake {
+      0%, 100% { transform: translateX(0); }
+      25% { transform: translateX(-6px); }
+      50% { transform: translateX(6px); }
+      75% { transform: translateX(-4px); }
+    }
+    @keyframes failFlash {
+      0% { opacity: 0.9; }
+      50% { opacity: 0.45; }
+      100% { opacity: 0; }
+    }
+  </style>
+</head>
+<body>
+  <div id="jackpotBg" class="jackpot-bg" aria-hidden="true"></div>
+  <canvas id="confettiCanvas"></canvas>
+  <div id="flashOverlay" class="flash-overlay"></div>
+
+  <h1>ito 数字配布＆順番決め</h1>
+
+  <!-- 1. 人数選択 -->
+  <div id="setup" class="card-panel">
+    <label for="playerCount">人数を選択：</label>
+    <select id="playerCount"></select>
+    <p id="previewNames" class="hint"></p>
+    <div class="btn-row">
+      <button id="startBtn">配布スタート</button>
+    </div>
+  </div>
+
+  <!-- 2a. 受け渡し画面 -->
+  <div id="passScreen" class="card-panel" style="display: none;">
+    <div id="passBox" class="pass-box" role="button" tabindex="0">
+      <div id="passTargetLabel" class="pass-title"></div>
+      <div class="hint">数字は隠れています。画面をタップして確認してください</div>
+    </div>
+  </div>
+
+  <!-- 2b. 数字確認＆言葉入力画面（パターンA） -->
+  <div id="revealScreen" class="card-panel" style="display: none;">
+    <p id="playerLabel" style="font-size: 20px; font-weight: 800; margin: 0;"></p>
+    <div id="numberDisplay" class="number">??</div>
+    <div class="word-input-wrap">
+      <input
+        id="wordInput"
+        class="word-input"
+        type="text"
+        maxlength="30"
+        placeholder="言葉を入力（例：ゴリラ、ジェットコースター）"
+        autocomplete="off"
+      />
+    </div>
+    <button id="rememberBtn" disabled>覚えた</button>
+    <p class="hint">言葉を入力すると「覚えた」が押せるようになります</p>
+  </div>
+
+  <!-- 4. 話し合い終了 -->
+  <div id="discussScreen" class="card-panel" style="display: none;">
+    <h2 style="margin: 0 0 8px;">全員に配り終えました！</h2>
+    <p id="discussSummary" style="margin: 0;"></p>
+    <p class="hint">数字を言わずに表現し、小さい順になる順番を相談してください。</p>
+    <div class="btn-row">
+      <button id="finishDiscussBtn" class="success">話し合い終了</button>
+    </div>
+  </div>
+
+  <!-- 5. 順番決め -->
+  <div id="orderScreen" class="card-panel" style="display: none;">
+    <h2 style="margin: 0 0 6px;">順番決め（左：小さい → 右：大きい）</h2>
+    <p class="hint">言葉を見比べながら、長方形カードをドラッグ＆ドロップで並べ替えてください</p>
+    <div class="board-wrap">
+      <div id="orderRow" class="card-row"></div>
+    </div>
+    <button id="openNumbersBtn" class="success">数字を順番にオープン</button>
+  </div>
+
+  <!-- 6. 1枚ずつオープン＆最後にド派手な判定 -->
+  <div id="resultScreen" class="card-panel" style="display: none;">
+    <h2 id="resultHeading" style="margin: 0 0 6px;">オープン中…</h2>
+    <p id="openProgress" class="hint" style="margin: 0 0 8px;"></p>
+
+    <div class="board-wrap">
+      <div id="resultRow" class="card-row"></div>
+    </div>
+
+    <div id="verdictBanner" class="verdict-banner" aria-live="polite">
+      <div id="verdictMain" class="verdict-main"></div>
+      <div id="verdictSub" class="verdict-sub"></div>
+    </div>
+
+    <div id="resultActions" class="btn-row" style="display: none;">
+      <button id="reorderBtn" class="secondary">順番をやり直す</button>
+      <button id="resetBtn">最初から（人数選択へ）</button>
+    </div>
+  </div>
+
+  <script>
+    const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+
+    const selectEl = document.getElementById("playerCount");
+    const previewNamesEl = document.getElementById("previewNames");
+
+    const setupEl = document.getElementById("setup");
+    const passScreenEl = document.getElementById("passScreen");
+    const revealScreenEl = document.getElementById("revealScreen");
+    const discussScreenEl = document.getElementById("discussScreen");
+    const orderScreenEl = document.getElementById("orderScreen");
+    const resultScreenEl = document.getElementById("resultScreen");
+
+    const passBoxEl = document.getElementById("passBox");
+    const passTargetLabelEl = document.getElementById("passTargetLabel");
+    const playerLabelEl = document.getElementById("playerLabel");
+    const numberDisplayEl = document.getElementById("numberDisplay");
+    const wordInputEl = document.getElementById("wordInput");
+    const rememberBtnEl = document.getElementById("rememberBtn");
+    const discussSummaryEl = document.getElementById("discussSummary");
+    const orderRowEl = document.getElementById("orderRow");
+    const resultRowEl = document.getElementById("resultRow");
+    const resultHeadingEl = document.getElementById("resultHeading");
+    const openProgressEl = document.getElementById("openProgress");
+    const verdictBannerEl = document.getElementById("verdictBanner");
+    const verdictMainEl = document.getElementById("verdictMain");
+    const verdictSubEl = document.getElementById("verdictSub");
+    const resultActionsEl = document.getElementById("resultActions");
+    const openNumbersBtnEl = document.getElementById("openNumbersBtn");
+    const flashOverlayEl = document.getElementById("flashOverlay");
+
+    for (let i = 2; i <= alphabet.length; i++) {
+      const opt = document.createElement("option");
+      opt.value = i;
+      opt.textContent = `${i}人`;
+      selectEl.appendChild(opt);
+    }
+    selectEl.value = 3;
+
+    function updatePreview() {
+      const count = Number(selectEl.value);
+      const names = Array.from({ length: count }, (_, i) => `${alphabet[i]}さん`);
+      previewNamesEl.textContent = `割り当て：${names.join("、")}`;
+    }
+    selectEl.addEventListener("change", updatePreview);
+    updatePreview();
+
+    function syncRememberButton() {
+      rememberBtnEl.disabled = wordInputEl.value.trim().length === 0;
+    }
+    wordInputEl.addEventListener("input", syncRememberButton);
+
+    function escapeHtml(str) {
+      return str
+        .replace(/&/g, "&")
+        .replace(/</g, "<")
+        .replace(/>/g, ">")
+        .replace(/"/g, """)
+        .replace(/'/g, "'");
+    }
+
+    function formatWordBadge(word) {
+      if (!word) return '<div class="card-word empty">（言葉なし）</div>';
+      return `<div class="card-word">「${escapeHtml(word)}」</div>`;
+    }
+
+    let players = [];
+    let orderedPlayers = [];
+    let currentIndex = 0;
+    let isRevealingSequence = false;
+    let revealTimers = [];
+
+    function resetCelebrationEffects() {
+      document.body.classList.remove("jackpot-mode");
+      stopConfetti();
+    }
+
+    function clearRevealTimers() {
+      revealTimers.forEach((id) => clearTimeout(id));
+      revealTimers = [];
+      isRevealingSequence = false;
+      openNumbersBtnEl.disabled = false;
+    }
+
+    function drawUniqueNumbers(count) {
+      const pool = Array.from({ length: 100 }, (_, i) => i + 1);
+      for (let i = pool.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [pool[i], pool[j]] = [pool[j], pool[i]];
+      }
+      return pool.slice(0, count);
+    }
+
+    function showScreen(target) {
+      [setupEl, passScreenEl, revealScreenEl, discussScreenEl, orderScreenEl, resultScreenEl].forEach((el) => {
+        el.style.display = el === target ? "block" : "none";
+      });
+    }
+
+    function showPassScreen() {
+      const p = players[currentIndex];
+      numberDisplayEl.textContent = "??";
+      wordInputEl.value = "";
+      syncRememberButton();
+      passTargetLabelEl.textContent = `${currentIndex + 1}番目：${p.name} さんへ渡してください`;
+      showScreen(passScreenEl);
+    }
+
+    function showRevealScreen() {
+      const p = players[currentIndex];
+      playerLabelEl.textContent = `${currentIndex + 1}番目：${p.name} さん`;
+      numberDisplayEl.textContent = p.number;
+      wordInputEl.value = p.word || "";
+      syncRememberButton();
+      showScreen(revealScreenEl);
+      wordInputEl.focus();
+    }
+
+    // 1 → 2a
+    document.getElementById("startBtn").addEventListener("click", () => {
+      clearRevealTimers();
+      resetCelebrationEffects();
+      const count = Number(selectEl.value);
+      const numbers = drawUniqueNumbers(count);
+
+      players = Array.from({ length: count }, (_, i) => ({
+        name: alphabet[i],
+        number: numbers[i],
+        word: "",
+      }));
+      currentIndex = 0;
+      showPassScreen();
+    });
+
+    // 2a → 2b
+    passBoxEl.addEventListener("click", () => {
+      showRevealScreen();
+    });
+
+    // 2b → 言葉を保存して隠す → 次の人 or 話し合い終了
+    rememberBtnEl.addEventListener("click", () => {
+      const trimmed = wordInputEl.value.trim();
+      if (!trimmed) {
+        syncRememberButton();
+        return;
+      }
+      players[currentIndex].word = trimmed;
+      wordInputEl.value = "";
+      syncRememberButton();
+      numberDisplayEl.textContent = "??";
+      currentIndex++;
+
+      if (currentIndex < players.length) {
+        showPassScreen();
+      } else {
+        const names = players.map((p) => `${p.name}さん`).join("、");
+        discussSummaryEl.textContent = `参加者（${players.length}人）：${names}`;
+        showScreen(discussScreenEl);
+      }
+    });
+
+    // 4 → 5
+    document.getElementById("finishDiscussBtn").addEventListener("click", () => {
+      orderedPlayers = [...players];
+      renderOrderCards();
+      showScreen(orderScreenEl);
+    });
+
+    // ドラッグ＆ドロップ並び替え
+    let draggingIndex = null;
+
+    function moveCard(fromIdx, toIdx) {
+      if (fromIdx === toIdx || fromIdx < 0 || toIdx < 0 || fromIdx >= orderedPlayers.length || toIdx >= orderedPlayers.length) {
+        return;
+      }
+      const [moved] = orderedPlayers.splice(fromIdx, 1);
+      orderedPlayers.splice(toIdx, 0, moved);
+      renderOrderCards();
+    }
+
+    function renderOrderCards() {
+      orderRowEl.innerHTML = "";
+
+      orderedPlayers.forEach((p, idx) => {
+        const card = document.createElement("div");
+        card.className = "ito-card";
+        card.dataset.index = String(idx);
+
+        card.innerHTML = `
+          <span class="rank-badge">${idx + 1}</span>
+          <div>
+            <div class="player-name">${p.name} さん</div>
+            ${formatWordBadge(p.word)}
+            <div class="card-number">??</div>
+            <div class="card-sub">ドラッグで移動</div>
+          </div>
+          <div class="card-arrows">
+            <button type="button" class="secondary small move-left" ${idx === 0 ? "disabled" : ""}>◀</button>
+            <button type="button" class="secondary small move-right" ${idx === orderedPlayers.length - 1 ? "disabled" : ""}>▶</button>
+          </div>
+        `;
+
+        card.querySelector(".move-left").addEventListener("click", (e) => {
+          e.stopPropagation();
+          moveCard(idx, idx - 1);
+        });
+        card.querySelector(".move-right").addEventListener("click", (e) => {
+          e.stopPropagation();
+          moveCard(idx, idx + 1);
+        });
+
+        card.addEventListener("pointerdown", (e) => {
+          if (e.target.closest("button")) return;
+          draggingIndex = idx;
+          card.setPointerCapture(e.pointerId);
+          card.classList.add("dragging");
+        });
+
+        card.addEventListener("pointermove", (e) => {
+          if (draggingIndex === null) return;
+          const cards = [...orderRowEl.querySelectorAll(".ito-card")];
+          cards.forEach((c) => c.classList.remove("drag-over"));
+
+          const targetCard = cards.find((c) => {
+            const rect = c.getBoundingClientRect();
+            return e.clientX >= rect.left && e.clientX <= rect.right && e.clientY >= rect.top - 20 && e.clientY <= rect.bottom + 20;
+          });
+
+          if (targetCard) {
+            const targetIdx = Number(targetCard.dataset.index);
+            if (targetIdx !== draggingIndex) {
+              targetCard.classList.add("drag-over");
+              moveCard(draggingIndex, targetIdx);
+              draggingIndex = targetIdx;
+              const updatedCards = [...orderRowEl.querySelectorAll(".ito-card")];
+              updatedCards[draggingIndex]?.classList.add("dragging");
+            }
+          }
+        });
+
+        const endDrag = () => {
+          if (draggingIndex === null) return;
+          draggingIndex = null;
+          orderRowEl.querySelectorAll(".ito-card").forEach((c) => {
+            c.classList.remove("dragging", "drag-over");
+          });
+        };
+
+        card.addEventListener("pointerup", endDrag);
+        card.addEventListener("pointercancel", endDrag);
+
+        orderRowEl.appendChild(card);
+      });
+    }
+
+    // 5 → 6 1.5秒の溜め（震え）→ 1枚ずつオープン → 最後にド派手な判定
+    openNumbersBtnEl.addEventListener("click", () => {
+      if (isRevealingSequence) return;
+      clearRevealTimers();
+      resetCelebrationEffects();
+      isRevealingSequence = true;
+      openNumbersBtnEl.disabled = true;
+
+      resultRowEl.innerHTML = "";
+      verdictBannerEl.className = "verdict-banner";
+      verdictMainEl.textContent = "";
+      verdictSubEl.textContent = "";
+      resultActionsEl.style.display = "none";
+      resultHeadingEl.textContent = "オープン準備中…";
+      openProgressEl.textContent = `0 / ${orderedPlayers.length} 枚オープン`;
+
+      const cardElements = orderedPlayers.map((p, idx) => {
+        const card = document.createElement("div");
+        card.className = "ito-card";
+        card.innerHTML = `
+          <span class="rank-badge">${idx + 1}</span>
+          <div>
+            <div class="player-name">${p.name} さん</div>
+            ${formatWordBadge(p.word)}
+            <div class="card-number">??</div>
+          </div>
+          <div class="card-sub">待機中</div>
+        `;
+        resultRowEl.appendChild(card);
+        return card;
+      });
+
+      showScreen(resultScreenEl);
+
+      const chargeMs = 1500;
+      const afterFlipGapMs = 450;
+      const slotMs = chargeMs + afterFlipGapMs;
+
+      let prevNumber = -Infinity;
+      let violations = 0;
+
+      orderedPlayers.forEach((p, idx) => {
+        const slotStart = idx * slotMs + 150;
+
+        const tCharge = setTimeout(() => {
+          const card = cardElements[idx];
+          card.classList.add("charging");
+          card.querySelector(".card-sub").innerHTML = '<span class="charge-tag">溜め中…</span>';
+          card.scrollIntoView({ behavior: "smooth", inline: "center", block: "nearest" });
+          resultHeadingEl.textContent = `${p.name} さんのカード…`;
+          openProgressEl.textContent = `${idx + 1}枚目（1.5秒の溜め中）`;
+        }, slotStart);
+
+        const tRevealAnim = setTimeout(() => {
+          const card = cardElements[idx];
+          card.classList.remove("charging");
+          card.classList.add("revealing");
+        }, slotStart + chargeMs);
+
+        const tOpen = setTimeout(() => {
+          const card = cardElements[idx];
+          const isViolation = idx > 0 && p.number < prevNumber;
+          if (isViolation) violations++;
+          prevNumber = p.number;
+
+          card.classList.remove("revealing");
+          card.classList.add("revealed");
+          if (isViolation) card.classList.add("violation");
+
+          card.querySelector(".card-number").textContent = String(p.number);
+          card.querySelector(".card-sub").innerHTML = isViolation
+            ? '<span class="violation-tag">逆転！</span>'
+            : (idx === 0 ? "スタート" : "OK");
+
+          openProgressEl.textContent = `${idx + 1} / ${orderedPlayers.length} 枚オープン`;
+        }, slotStart + chargeMs + 220);
+
+        revealTimers.push(tCharge, tRevealAnim, tOpen);
+      });
+
+      const finalDelay = orderedPlayers.length * slotMs + 550;
+      const tFinal = setTimeout(() => {
+        isRevealingSequence = false;
+        openNumbersBtnEl.disabled = false;
+        resultHeadingEl.textContent = "結果発表！";
+
+        if (violations === 0) {
+          document.body.classList.add("jackpot-mode");
+          verdictBannerEl.className = "verdict-banner ok show";
+          verdictMainEl.textContent = "CLEAR";
+          verdictSubEl.textContent = "完璧な昇順です！";
+          launchConfetti();
+        } else {
+          document.body.classList.remove("jackpot-mode");
+          verdictBannerEl.className = "verdict-banner ng show";
+          verdictMainEl.textContent = "💥 FAILED… 失敗！ 💥";
+          verdictSubEl.textContent = `${violations}か所で順番が逆転していました！`;
+          triggerFailEffects();
+        }
+
+        resultActionsEl.style.display = "flex";
+      }, finalDelay);
+
+      revealTimers.push(tFinal);
+    });
+
+    function triggerFailEffects() {
+      document.body.classList.remove("jackpot-mode");
+      document.body.classList.remove("screen-shake");
+      void document.body.offsetWidth;
+      document.body.classList.add("screen-shake");
+
+      flashOverlayEl.classList.remove("fail-flash");
+      void flashOverlayEl.offsetWidth;
+      flashOverlayEl.classList.add("fail-flash");
+    }
+
+    // 紙吹雪＆コイン演出（Canvas）
+    const confettiCanvas = document.getElementById("confettiCanvas");
+    const ctx = confettiCanvas.getContext("2d");
+    let confettiParticles = [];
+    let confettiRaf = null;
+
+    function resizeConfetti() {
+      confettiCanvas.width = window.innerWidth;
+      confettiCanvas.height = window.innerHeight;
+    }
+    window.addEventListener("resize", resizeConfetti);
+    resizeConfetti();
+
+    function launchConfetti() {
+      const colors = ["#ffd54f", "#ff4081", "#00e5ff", "#76ff03", "#ff9100", "#ffffff"];
+      confettiParticles = Array.from({ length: 240 }, (_, i) => {
+        const isCoin = i % 5 === 0;
+        return {
+          isCoin,
+          x: Math.random() * confettiCanvas.width,
+          y: -20 - Math.random() * confettiCanvas.height * 0.7,
+          r: 8 + Math.random() * 8,
+          w: 8 + Math.random() * 10,
+          h: 5 + Math.random() * 7,
+          vx: (Math.random() - 0.5) * 7,
+          vy: 3 + Math.random() * 6,
+          rot: Math.random() * Math.PI * 2,
+          vRot: (Math.random() - 0.5) * 0.3,
+          color: isCoin ? "#ffd54f" : colors[Math.floor(Math.random() * colors.length)],
+          life: 1,
+        };
+      });
+
+      const startTime = performance.now();
+      function frame(now) {
+        const elapsed = now - startTime;
+        ctx.clearRect(0, 0, confettiCanvas.width, confettiCanvas.height);
+
+        confettiParticles.forEach((p) => {
+          p.x += p.vx;
+          p.y += p.vy;
+          p.vy += 0.06;
+          p.rot += p.vRot;
+          if (elapsed > 4200) {
+            p.life = Math.max(0, p.life - 0.02);
+          }
+
+          ctx.save();
+          ctx.globalAlpha = p.life;
+          ctx.translate(p.x, p.y);
+          ctx.rotate(p.rot);
+          ctx.fillStyle = p.color;
+          if (p.isCoin) {
+            ctx.beginPath();
+            ctx.ellipse(0, 0, p.r, p.r * Math.max(0.25, Math.abs(Math.cos(p.rot * 2))), 0, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.strokeStyle = "#fff59d";
+            ctx.lineWidth = 1.5;
+            ctx.stroke();
+          } else {
+            ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
+          }
+          ctx.restore();
+        });
+
+        confettiParticles = confettiParticles.filter((p) => p.life > 0 && p.y < confettiCanvas.height + 50);
+        if (confettiParticles.length > 0) {
+          confettiRaf = requestAnimationFrame(frame);
+        } else {
+          ctx.clearRect(0, 0, confettiCanvas.width, confettiCanvas.height);
+        }
+      }
+      confettiRaf = requestAnimationFrame(frame);
+    }
+
+    function stopConfetti() {
+      if (confettiRaf) cancelAnimationFrame(confettiRaf);
+      confettiRaf = null;
+      confettiParticles = [];
+      ctx.clearRect(0, 0, confettiCanvas.width, confettiCanvas.height);
+    }
+
+    document.getElementById("reorderBtn").addEventListener("click", () => {
+      clearRevealTimers();
+      resetCelebrationEffects();
+      renderOrderCards();
+      showScreen(orderScreenEl);
+    });
+
+    document.getElementById("resetBtn").addEventListener("click", () => {
+      clearRevealTimers();
+      resetCelebrationEffects();
+      showScreen(setupEl);
+    });
+  </script>
+</body>
+</html>
+```[cite: 2]
